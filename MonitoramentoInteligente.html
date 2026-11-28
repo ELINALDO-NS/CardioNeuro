@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CardioNeuro Sim — Monitoramento de Sinais Vitais, Infarto e AVC</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- QRCode.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            navy: {
+              900: '#0B192C',
+              800: '#132743',
+              700: '#1E3A5F',
+            },
+            medical: {
+              teal: '#0D9488',
+              emerald: '#10B981',
+              light: '#F0FDFA',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Animações personalizadas para batimento e ondas */
+    @keyframes heartbeat {
+      0%, 100% { transform: scale(1); }
+      15% { transform: scale(1.25); }
+      30% { transform: scale(1); }
+      45% { transform: scale(1.15); }
+      60% { transform: scale(1); }
+    }
+
+    .animate-heartbeat {
+      animation: heartbeat var(--beat-duration, 0.8s) infinite ease-in-out;
+    }
+
+    @keyframes pulse-border {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      50% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+    }
+
+    .alert-pulse {
+      animation: pulse-border 1.5s infinite;
+    }
+
+    /* Estilização customizada de range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 999px;
+      background: #E2E8F0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      background-color: #0D9488;
+      height: 20px;
+      width: 20px;
+      border-radius: 50%;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-teal-100 selection:text-teal-900">
+
+  <!-- 1. BANNER DE AVISO EDUCATIVO & EMERGÊNCIA (FIXO NO TOPO) -->
+  <div class="bg-navy-900 text-white text-xs sm:text-sm border-b border-navy-700">
+    <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div class="flex items-center gap-2 text-center sm:text-left">
+        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30 shrink-0">
+          SIMULADOR EDUCATIVO
+        </span>
+        <p class="text-slate-200">
+          Este site é um <strong>simulador fictício</strong> para fins de aprendizado. Não realiza medições reais e <strong>não substitui avaliação médica</strong>.
+        </p>
+      </div>
+      <button onclick="openSamuModal()" class="inline-flex items-center gap-1.5 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold px-3.5 py-1.5 rounded-full text-xs shadow-sm transition shrink-0">
+        <i data-lucide="phone-call" class="w-3.5 h-3.5 animate-bounce"></i>
+        Emergência Real? Ligue SAMU 192
+      </button>
+    </div>
+  </div>
+
+  <!-- CABEÇALHO DE NAVEGAÇÃO -->
+  <header class="bg-white/90 backdrop-blur-md sticky top-0 z-40 border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <!-- Logo -->
+      <a href="#" class="flex items-center gap-2.5 group">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-navy-800 to-teal-600 flex items-center justify-center text-white shadow-md group-hover:scale-105 transition">
+          <i data-lucide="activity" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <span class="font-extrabold text-lg tracking-tight text-navy-900 block leading-none">CardioNeuro<span class="text-teal-600">Sim</span></span>
+          <span class="text-[11px] font-medium text-slate-500 tracking-wide">Monitoramento & Prevenção</span>
+        </div>
+      </a>
+
+      <!-- Menu Desktop -->
+      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+        <a href="#simulador" class="hover:text-teal-600 transition">Simulador Vital</a>
+        <a href="#sinais-vitais" class="hover:text-teal-600 transition">Sinais Vitais</a>
+        <a href="#infarto" class="hover:text-teal-600 transition">Infarto (IAM)</a>
+        <a href="#avc" class="hover:text-teal-600 transition">AVC (Método SAMU)</a>
+        <a href="#compartilhar" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-teal-50 text-navy-900 hover:text-teal-700 px-3.5 py-2 rounded-lg transition border border-slate-200">
+          <i data-lucide="qr-code" class="w-4 h-4 text-teal-600"></i>
+          Link & QR Code
+        </a>
+      </nav>
+
+      <!-- Botão Mobile QR -->
+      <a href="#compartilhar" class="md:hidden inline-flex items-center gap-1.5 bg-teal-50 text-teal-700 font-semibold px-3 py-2 rounded-lg text-xs border border-teal-200">
+        <i data-lucide="qr-code" class="w-4 h-4"></i>
+        Compartilhar
+      </a>
+    </div>
+  </header>
+
+  <!-- HERO SECTION -->
+  <section class="bg-gradient-to-b from-navy-900 via-navy-800 to-slate-900 text-white py-12 sm:py-16 px-4">
+    <div class="max-w-7xl mx-auto grid lg:grid-cols-12 gap-8 items-center">
+      <div class="lg:col-span-7 space-y-5">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/10 border border-teal-400/30 text-teal-300 text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          Tecnologia & Educação em Saúde Preventiva
+        </div>
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight">
+          Monitoramento Inteligente de <span class="text-transparent bg-clip-text bg-gradient-to-r from-teal-300 to-emerald-400">Sinais Vitais</span> e Alerta Precoce
+        </h1>
+        <p class="text-slate-300 text-base sm:text-lg max-w-2xl leading-relaxed">
+          Explore como sensores biométricos teóricos analisam padrões cardiovasculares e neurológicos em tempo real, e aprenda a reconhecer os sinais críticos de um <strong>Infarto</strong> ou <strong>AVC</strong> antes que seja tarde.
+        </p>
+        <div class="flex flex-wrap gap-3 pt-2">
+          <a href="#simulador" class="inline-flex items-center gap-2 bg-teal-500 hover:bg-teal-400 text-navy-900 font-bold px-6 py-3.5 rounded-xl shadow-lg shadow-teal-500/20 transition">
+            <i data-lucide="sliders" class="w-5 h-5"></i>
+            Testar Painel Simulador
+          </a>
+          <a href="#avc" class="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white font-semibold px-6 py-3.5 rounded-xl border border-white/15 transition">
+            <i data-lucide="book-open" class="w-5 h-5"></i>
+            Guia Infarto e AVC
+          </a>
+        </div>
+      </div>
+
+      <!-- Card Ilustrativo Rápido -->
+      <div class="lg:col-span-5">
+        <div class="bg-navy-800/80 border border-slate-700/80 rounded-2xl p-6 shadow-2xl backdrop-blur">
+          <div class="flex items-center justify-between border-b border-slate-700 pb-4 mb-4">
+            <div class="flex items-center gap-2">
+              <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
+              <span class="font-semibold text-sm text-slate-200">Conceito do Aplicativo</span>
+            </div>
+            <span class="text-xs font-mono text-teal-300 bg-teal-950 px-2.5 py-1 rounded-md border border-teal-800">v2.4 SIM</span>
+          </div>
+          <ul class="space-y-3.5 text-sm text-slate-300">
+            <li class="flex items-start gap-3">
+              <div class="w-6 h-6 rounded-lg bg-teal-500/20 text-teal-300 flex items-center justify-center shrink-0 mt-0.5 font-bold text-xs">1</div>
+              <span><strong>Leitura Contínua:</strong> Acompanhamento simulado de BPM, Pressão Arterial, SpO₂ e Respiração.</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <div class="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0 mt-0.5 font-bold text-xs">2</div>
+              <span><strong>Análise Preditiva Teórica:</strong> Algoritmo educativo que identifica combinações críticas de risco isquêmico ou hipertensivo.</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <div class="w-6 h-6 rounded-lg bg-red-500/20 text-red-300 flex items-center justify-center shrink-0 mt-0.5 font-bold text-xs">3</div>
+              <span><strong>Ação Imediata:</strong> Educação rápida sobre sintomas silenciosos para acionar o socorro médico sem demora.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. PAINEL SIMULADOR INTERATIVO DE SINAIS VITAIS -->
+  <section id="simulador" class="py-12 sm:py-16 px-4 max-w-7xl mx-auto">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+      <div>
+        <span class="text-teal-600 font-bold text-xs uppercase tracking-wider">Laboratório Virtual</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-navy-900 mt-1">Painel Simulador de Sinais Vitais</h2>
+        <p class="text-slate-600 text-sm sm:text-base mt-1">Selecione um cenário clínico simulado ou ajuste os parâmetros manualmente para observar o indicador de risco.</p>
+      </div>
+
+      <!-- Controles de Áudio e Simulação Contínua -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="btnAutoSim" onclick="toggleAutoSimulation()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 shadow-sm transition">
+          <i data-lucide="play" id="iconAutoSim" class="w-4 h-4 text-teal-600"></i>
+          <span id="textAutoSim">Oscilação ao Vivo: OFF</span>
+        </button>
+
+        <button id="btnSound" onclick="toggleSound()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 shadow-sm transition" title="Ativar alerta sonoro em situações críticas">
+          <i data-lucide="volume-x" id="iconSound" class="w-4 h-4 text-slate-500"></i>
+          <span id="textSound">Som de Alerta: Mudo</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Botões de Cenários Pré-definidos -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
+      <button onclick="applyPreset('normal')" id="preset-normal" class="preset-btn flex items-center gap-3 p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50/70 text-left transition shadow-sm">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="font-bold text-navy-900 text-sm">Cenário 1: Estável / Normal</div>
+          <div class="text-xs text-slate-600">Parâmetros fisiológicos em repouso</div>
+        </div>
+      </button>
+
+      <button onclick="applyPreset('infarto')" id="preset-infarto" class="preset-btn flex items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-red-300 text-left transition shadow-sm">
+        <div class="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+          <i data-lucide="flame" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="font-bold text-navy-900 text-sm">Cenário 2: Alerta Cardíaco (Infarto)</div>
+          <div class="text-xs text-slate-600">Taquicardia, queda de SpO₂ e dor torácica</div>
+        </div>
+      </button>
+
+      <button onclick="applyPreset('avc')" id="preset-avc" class="preset-btn flex items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-amber-300 text-left transition shadow-sm">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+          <i data-lucide="brain" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="font-bold text-navy-900 text-sm">Cenário 3: Alerta Neurológico (AVC)</div>
+          <div class="text-xs text-slate-600">Crise hipertensiva severa e assimetria</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- MONITOR PRINCIPAL (ESTILO HOSPITALAR MODERNO) -->
+    <div id="monitorContainer" class="bg-navy-900 text-white rounded-3xl p-5 sm:p-8 shadow-2xl border-2 border-slate-800 transition-all duration-300">
+      
+      <!-- Barra Superior do Monitor + Indicador de Risco Teórico -->
+      <div id="riskBanner" class="rounded-2xl p-4 sm:p-5 mb-6 bg-emerald-500/15 border border-emerald-500/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors duration-300">
+        <div class="flex items-start sm:items-center gap-3.5">
+          <div id="riskIconBox" class="w-12 h-12 rounded-2xl bg-emerald-500 text-navy-900 flex items-center justify-center shrink-0">
+            <i data-lucide="check-circle-2" id="riskIcon" class="w-7 h-7"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-white/10 text-slate-200">Análise Preditiva Teórica</span>
+              <span id="riskBadge" class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500 text-navy-900">RISCO BAIXO</span>
+            </div>
+            <h3 id="riskTitle" class="text-lg sm:text-xl font-extrabold text-white mt-1">Sinais Vitais Dentro da Faixa Esperada</h3>
+            <p id="riskDescription" class="text-xs sm:text-sm text-slate-300 mt-0.5">Nenhum padrão agudo de isquemia miocárdica ou crise hipertensiva detectado na simulação.</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="text-right hidden sm:block">
+            <div class="text-[11px] text-slate-400 uppercase font-mono">Índice de Alerta</div>
+            <div id="riskScoreText" class="text-2xl font-mono font-bold text-emerald-400">12%</div>
+          </div>
+          <button onclick="openSamuModal()" id="monitorEmergencyBtn" class="hidden items-center gap-2 bg-red-600 hover:bg-red-500 text-white font-bold px-4 py-3 rounded-xl text-xs sm:text-sm shadow-lg transition">
+            <i data-lucide="siren" class="w-4 h-4"></i>
+            Protocolo 192
+          </button>
+        </div>
+      </div>
+
+      <!-- Traçado ECG Simulado em Canvas -->
+      <div class="bg-slate-950/80 rounded-2xl p-3 sm:p-4 border border-slate-800 mb-6 relative overflow-hidden">
+        <div class="flex items-center justify-between text-xs font-mono text-slate-400 mb-2">
+          <span class="flex items-center gap-2">
+            <span id="ecgDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            DERIVAÇÃO II — ECG SIMULADO (25 mm/s)
+          </span>
+          <span id="ecgStatusLabel" class="text-emerald-400">RITMO SINUSAL REGULAR</span>
+        </div>
+        <div class="w-full h-24 sm:h-28 relative">
+          <canvas id="ecgCanvas" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+
+      <!-- 4 CARTÕES DE SINAIS VITAIS + CONTROLES MANUAIS -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        
+        <!-- Card 1: Frequência Cardíaca -->
+        <div class="bg-navy-800/90 border border-slate-700/80 rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between text-slate-400 text-xs font-semibold uppercase tracking-wider">
+              <span>Freq. Cardíaca</span>
+              <i data-lucide="heart" id="heartIcon" class="w-5 h-5 text-emerald-400 animate-heartbeat"></i>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2">
+              <span id="valBpm" class="text-4xl font-mono font-bold text-white">74</span>
+              <span class="text-sm font-mono text-slate-400">BPM</span>
+            </div>
+            <div id="statusBpm" class="text-xs font-medium text-emerald-400 mt-1">Normal (60–100 bpm)</div>
+          </div>
+          <div class="mt-5 pt-3 border-t border-slate-700/70">
+            <label for="sliderBpm" class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span>Ajustar BPM</span>
+              <span>40 - 180</span>
+            </label>
+            <input type="range" id="sliderBpm" min="40" max="180" value="74" oninput="manualUpdate()" class="w-full">
+          </div>
+        </div>
+
+        <!-- Card 2: Pressão Arterial -->
+        <div class="bg-navy-800/90 border border-slate-700/80 rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between text-slate-400 text-xs font-semibold uppercase tracking-wider">
+              <span>Pressão Arterial</span>
+              <i data-lucide="gauge" class="w-5 h-5 text-teal-400"></i>
+            </div>
+            <div class="mt-3 flex items-baseline gap-1.5">
+              <span id="valSys" class="text-3xl sm:text-4xl font-mono font-bold text-white">120</span>
+              <span class="text-2xl font-mono text-slate-500">/</span>
+              <span id="valDia" class="text-2xl sm:text-3xl font-mono font-bold text-slate-200">80</span>
+              <span class="text-xs font-mono text-slate-400 ml-1">mmHg</span>
+            </div>
+            <div id="statusBp" class="text-xs font-medium text-emerald-400 mt-1">Ótima (120/80 mmHg)</div>
+          </div>
+          <div class="mt-5 pt-3 border-t border-slate-700/70 space-y-2">
+            <div>
+              <label for="sliderSys" class="flex justify-between text-[11px] text-slate-400 mb-0.5">
+                <span>Sistólica (Máx)</span>
+                <span>80 - 220</span>
+              </label>
+              <input type="range" id="sliderSys" min="80" max="220" value="120" oninput="manualUpdate()" class="w-full">
+            </div>
+            <div>
+              <label for="sliderDia" class="flex justify-between text-[11px] text-slate-400 mb-0.5">
+                <span>Diastólica (Mín)</span>
+                <span>50 - 130</span>
+              </label>
+              <input type="range" id="sliderDia" min="50" max="130" value="80" oninput="manualUpdate()" class="w-full">
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Saturação de Oxigênio -->
+        <div class="bg-navy-800/90 border border-slate-700/80 rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between text-slate-400 text-xs font-semibold uppercase tracking-wider">
+              <span>Oxigenação (SpO₂)</span>
+              <i data-lucide="wind" class="w-5 h-5 text-sky-400"></i>
+            </div>
+            <div class="mt-3 flex items-baseline gap-1.5">
+              <span id="valSpo2" class="text-4xl font-mono font-bold text-white">98</span>
+              <span class="text-lg font-mono text-slate-400">%</span>
+            </div>
+            <div id="statusSpo2" class="text-xs font-medium text-emerald-400 mt-1">Normal (95%–100%)</div>
+          </div>
+          <div class="mt-5 pt-3 border-t border-slate-700/70">
+            <label for="sliderSpo2" class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span>Ajustar SpO₂</span>
+              <span>80% - 100%</span>
+            </label>
+            <input type="range" id="sliderSpo2" min="80" max="100" value="98" oninput="manualUpdate()" class="w-full">
+          </div>
+        </div>
+
+        <!-- Card 4: Frequência Respiratória -->
+        <div class="bg-navy-800/90 border border-slate-700/80 rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between text-slate-400 text-xs font-semibold uppercase tracking-wider">
+              <span>Freq. Respiratória</span>
+              <i data-lucide="waves" class="w-5 h-5 text-indigo-400"></i>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2">
+              <span id="valResp" class="text-4xl font-mono font-bold text-white">16</span>
+              <span class="text-sm font-mono text-slate-400">irpm</span>
+            </div>
+            <div id="statusResp" class="text-xs font-medium text-emerald-400 mt-1">Eupneico (12–20 irpm)</div>
+          </div>
+          <div class="mt-5 pt-3 border-t border-slate-700/70">
+            <label for="sliderResp" class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span>Ajustar Respiração</span>
+              <span>8 - 36</span>
+            </label>
+            <input type="range" id="sliderResp" min="8" max="36" value="16" oninput="manualUpdate()" class="w-full">
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. SEÇÃO EDUCATIVA DETALHADA -->
+  
+  <!-- 3A. VALORES DE REFERÊNCIA DOS SINAIS VITAIS -->
+  <section id="sinais-vitais" class="py-12 sm:py-16 bg-white border-y border-slate-200 px-4">
+    <div class="max-w-7xl mx-auto">
+      <div class="max-w-3xl mb-10">
+        <span class="text-teal-600 font-bold text-xs uppercase tracking-wider">Parâmetros Fisiológicos</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-navy-900 mt-1">Sinais Vitais: Valores de Referência em Adultos</h2>
+        <p class="text-slate-600 text-sm sm:text-base mt-2">
+          Os sinais vitais refletem o funcionamento básico do organismo. Alterações bruscas podem indicar sobrecarga cardiovascular, falta de oxigenação ou resposta neurológica.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-teal-400 transition">
+          <div class="w-11 h-11 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center mb-4">
+            <i data-lucide="heart-pulse" class="w-6 h-6"></i>
+          </div>
+          <h3 class="font-bold text-navy-900 text-lg">Frequência Cardíaca</h3>
+          <p class="text-2xl font-extrabold text-teal-600 my-2">60 a 100 <span class="text-xs font-medium text-slate-500">bpm</span></p>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            Número de batimentos por minuto em repouso. Acima de 100 bpm caracteriza <strong>taquicardia</strong>; abaixo de 60 bpm, <strong>bradicardia</strong>.
+          </p>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-teal-400 transition">
+          <div class="w-11 h-11 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center mb-4">
+            <i data-lucide="gauge" class="w-6 h-6"></i>
+          </div>
+          <h3 class="font-bold text-navy-900 text-lg">Pressão Arterial</h3>
+          <p class="text-2xl font-extrabold text-blue-700 my-2">120/80 <span class="text-xs font-medium text-slate-500">mmHg</span></p>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            Força do sangue contra as artérias. Valores iguais ou superiores a <strong>140/90 mmHg</strong> indicam hipertensão; picos ≥ 180/120 mmHg são emergência.
+          </p>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-teal-400 transition">
+          <div class="w-11 h-11 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center mb-4">
+            <i data-lucide="wind" class="w-6 h-6"></i>
+          </div>
+          <h3 class="font-bold text-navy-900 text-lg">Saturação (SpO₂)</h3>
+          <p class="text-2xl font-extrabold text-sky-700 my-2">95% a 100%</p>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            Percentual de oxigênio transportado no sangue. Abaixo de <strong>92%</strong> sinaliza hipóxia e exige avaliação médica urgente.
+          </p>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-teal-400 transition">
+          <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center mb-4">
+            <i data-lucide="waves" class="w-6 h-6"></i>
+          </div>
+          <h3 class="font-bold text-navy-900 text-lg">Freq. Respiratória</h3>
+          <p class="text-2xl font-extrabold text-indigo-700 my-2">12 a 20 <span class="text-xs font-medium text-slate-500">irpm</span></p>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            Incursões respiratórias por minuto. Respiração rápida e curta (taquipneia > 24 irpm) pode acompanhar dor cardíaca ou insuficiência respiratória.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3B. INFARTO AGUDO DO MIOCÁRDIO -->
+  <section id="infarto" class="py-12 sm:py-16 px-4 max-w-7xl mx-auto">
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="bg-gradient-to-r from-red-700 to-rose-600 p-6 sm:p-8 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="inline-block px-3 py-1 rounded-full bg-white/15 text-xs font-bold uppercase tracking-wider mb-2">Emergência Cardiovascular</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold">Infarto Agudo do Miocárdio (Ataque Cardíaco)</h2>
+          <p class="text-red-100 text-sm sm:text-base mt-1">Ocorre quando o fluxo de sangue para uma parte do músculo cardíaco é bloqueado, geralmente por um coágulo.</p>
+        </div>
+        <div class="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+          <i data-lucide="heart-crack" class="w-8 h-8 text-white"></i>
+        </div>
+      </div>
+
+      <div class="p-6 sm:p-8 grid lg:grid-cols-3 gap-8">
+        <!-- Sintomas Clássicos -->
+        <div class="space-y-4">
+          <h3 class="font-bold text-navy-900 text-lg flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-600"></span>
+            Sintomas Clássicos
+          </h3>
+          <ul class="space-y-3 text-sm text-slate-700">
+            <li class="flex items-start gap-2.5">
+              <i data-lucide="alert-circle" class="w-4 h-4 text-red-600 shrink-0 mt-0.5"></i>
+              <span><strong>Dor ou aperto no peito:</strong> Sensação de peso, queimação ou pressão no centro do tórax por mais de 10 minutos.</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <i data-lucide="alert-circle" class="w-4 h-4 text-red-600 shrink-0 mt-0.5"></i>
+              <span><strong>Irradiação da dor:</strong> Dor que se espalha para o braço esquerdo (ou ambos), costas, pescoço, mandíbula ou estômago.</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <i data-lucide="alert-circle" class="w-4 h-4 text-red-600 shrink-0 mt-0.5"></i>
+              <span><strong>Suor frio e palidez:</strong> Sudorese intensa repentina acompanhada de tontura ou sensação de desmaio.</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <i data-lucide="alert-circle" class="w-4 h-4 text-red-600 shrink-0 mt-0.5"></i>
+              <span><strong>Falta de ar:</strong> Dificuldade para respirar mesmo em repouso.</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Sintomas Atípicos e Fatores de Risco -->
+        <div class="space-y-4">
+          <h3 class="font-bold text-navy-900 text-lg flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            Sintomas Atípicos & Fatores de Risco
+          </h3>
+          <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-950">
+            <strong class="block mb-1">Atenção a Mulheres, Idosos e Diabéticos:</strong>
+            Podem apresentar sintomas sem dor forte no peito, como <strong>náuseas, vômitos, indigestão, cansaço extremo inexplicável</strong> e falta de ar isolada.
+          </div>
+          <div class="text-sm text-slate-600">
+            <strong class="text-navy-900 block mb-1.5">Principais Fatores de Risco:</strong>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium">Hipertensão</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium">Colesterol Alto</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium">Tabagismo</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium">Diabetes</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium">Sedentarismo</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium">Estresse Crônico</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- O que fazer -->
+        <div class="bg-slate-900 text-white rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <h3 class="font-bold text-lg text-emerald-400 flex items-center gap-2 mb-3">
+              <i data-lucide="shield-alert" class="w-5 h-5"></i>
+              O Que Fazer Imediatamente
+            </h3>
+            <ol class="space-y-2.5 text-sm text-slate-200 list-decimal list-inside">
+              <li><strong>Ligue 192 (SAMU)</strong> imediatamente. Nunca dirija até o hospital.</li>
+              <li>Mantenha a pessoa <strong>sentada e em repouso absoluto</strong>, afrouxando roupas apertadas.</li>
+              <li>Não ofereça líquidos, alimentos ou medicamentos sem orientação médica de emergência.</li>
+              <li>Se a pessoa ficar inconsciente e sem respiração, inicie massagem cardíaca (RCP).</li>
+            </ol>
+          </div>
+          <div class="mt-5 pt-4 border-t border-slate-700 text-xs text-slate-400">
+            "Tempo é músculo": cada minuto de atraso aumenta o dano ao coração.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3C. AVC - ACIDENTE VASCULAR CEREBRAL (MÉTODO SAMU) -->
+  <section id="avc" class="py-12 sm:py-16 px-4 max-w-7xl mx-auto">
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="bg-gradient-to-r from-navy-900 to-indigo-900 p-6 sm:p-8 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="inline-block px-3 py-1 rounded-full bg-teal-400/20 text-teal-300 text-xs font-bold uppercase tracking-wider mb-2">Emergência Neurológica</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold">AVC — Acidente Vascular Cerebral</h2>
+          <p class="text-slate-300 text-sm sm:text-base mt-1">Conhecido como "derrame", ocorre quando vasos que levam sangue ao cérebro entopem ou se rompem.</p>
+        </div>
+        <div class="w-14 h-14 rounded-2xl bg-white/10 flex items-center justify-center shrink-0">
+          <i data-lucide="brain" class="w-8 h-8 text-teal-300"></i>
+        </div>
+      </div>
+
+      <div class="p-6 sm:p-8">
+        <!-- Regra mnemônica SAMU -->
+        <div class="mb-8">
+          <h3 class="text-xl font-extrabold text-navy-900 mb-2">Como Identificar Rápido: Método <span class="text-teal-600">S.A.M.U.</span></h3>
+          <p class="text-sm text-slate-600 mb-5">Se notar qualquer um destes 3 sinais de forma súbita, a chance de ser um AVC é superior a 70%:</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="p-5 rounded-2xl bg-teal-50/70 border border-teal-200">
+              <div class="w-11 h-11 rounded-xl bg-teal-600 text-white font-extrabold text-xl flex items-center justify-center mb-3">S</div>
+              <h4 class="font-bold text-navy-900 text-lg">Sorriso</h4>
+              <p class="text-sm text-slate-700 mt-1">Peça para a pessoa dar um sorriso. Um lado do rosto ou da boca fica torto ou caído?</p>
+            </div>
+
+            <div class="p-5 rounded-2xl bg-teal-50/70 border border-teal-200">
+              <div class="w-11 h-11 rounded-xl bg-teal-600 text-white font-extrabold text-xl flex items-center justify-center mb-3">A</div>
+              <h4 class="font-bold text-navy-900 text-lg">Abraço</h4>
+              <p class="text-sm text-slate-700 mt-1">Peça para levantar os dois braços. Um deles perde a força, cai ou não consegue subir?</p>
+            </div>
+
+            <div class="p-5 rounded-2xl bg-teal-50/70 border border-teal-200">
+              <div class="w-11 h-11 rounded-xl bg-teal-600 text-white font-extrabold text-xl flex items-center justify-center mb-3">M</div>
+              <h4 class="font-bold text-navy-900 text-lg">Música</h4>
+              <p class="text-sm text-slate-700 mt-1">Peça para repetir uma frase ou cantar. A fala sai arrastada, enrolada ou incompreensível?</p>
+            </div>
+
+            <div class="p-5 rounded-2xl bg-red-50 border border-red-200">
+              <div class="w-11 h-11 rounded-xl bg-red-600 text-white font-extrabold text-xl flex items-center justify-center mb-3">U</div>
+              <h4 class="font-bold text-red-900 text-lg">Urgente!</h4>
+              <p class="text-sm text-red-800 mt-1">Anote o horário exato em que os sintomas começaram e ligue <strong>192</strong> imediatamente.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tipos de AVC e Fatores de Risco -->
+        <div class="grid md:grid-cols-2 gap-6 pt-6 border-t border-slate-200">
+          <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200">
+            <h4 class="font-bold text-navy-900 text-base mb-2 flex items-center gap-2">
+              <i data-lucide="git-branch" class="w-5 h-5 text-indigo-600"></i>
+              Tipos de AVC
+            </h4>
+            <ul class="space-y-2 text-sm text-slate-700">
+              <li><strong>AVC Isquêmico (85% dos casos):</strong> Obstrução de uma artéria cerebral por trombo ou êmbolo, interrompendo a oxigenação.</li>
+              <li><strong>AVC Hemorrágico (15% dos casos):</strong> Rompimento de um vaso cerebral, frequentemente associado a picos severos de pressão alta.</li>
+            </ul>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200">
+            <h4 class="font-bold text-navy-900 text-base mb-2 flex items-center gap-2">
+              <i data-lucide="shield" class="w-5 h-5 text-teal-600"></i>
+              Prevenção e Fatores de Risco
+            </h4>
+            <p class="text-sm text-slate-700 leading-relaxed">
+              Até <strong>90% dos casos de AVC podem ser prevenidos</strong> controlando a pressão arterial, mantendo diabetes e colesterol sob controle, evitando o cigarro, praticando atividade física regular e tratando arritmias como a fibrilação atrial.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. SEÇÃO DE COMPARTILHAMENTO, ENDEREÇO DE LINK + QR CODE -->
+  <section id="compartilhar" class="py-12 sm:py-16 px-4 bg-gradient-to-b from-slate-100 to-slate-200/70 border-t border-slate-200">
+    <div class="max-w-5xl mx-auto bg-white rounded-3xl shadow-lg border border-slate-200 p-6 sm:p-10">
+      <div class="grid md:grid-cols-12 gap-8 items-center">
+        
+        <!-- Lado Esquerdo: Endereço de Link + Botão Copiar -->
+        <div class="md:col-span-7 space-y-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-700 text-xs font-bold">
+            <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+            Acesso Rápido & Compartilhamento
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-navy-900">
+            Compartilhe este Simulador Educativo
+          </h2>
+          <p class="text-slate-600 text-sm sm:text-base leading-relaxed">
+            Copie o endereço de link direto desta página ou aponte a câmera do seu celular para o <strong>QR Code</strong> ao lado para abrir e compartilhar o conteúdo educativo sobre Sinais Vitais, Infarto e AVC.
+          </p>
+
+          <!-- Campo de URL Dinâmica -->
+          <div class="pt-2">
+            <label for="pageUrlInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              Endereço de Link da Página
+            </label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <div class="relative flex-1">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <i data-lucide="link" class="w-4 h-4"></i>
+                </div>
+                <input 
+                  type="text" 
+                  id="pageUrlInput" 
+                  readonly 
+                  value="Carregando endereço..." 
+                  class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+              <button 
+                id="copyLinkBtn" 
+                onclick="copyPageLink()" 
+                class="inline-flex items-center justify-center gap-2 bg-navy-900 hover:bg-navy-800 active:scale-[0.99] text-white font-bold px-5 py-3 rounded-xl text-sm shadow-sm transition shrink-0"
+              >
+                <i data-lucide="copy" id="copyIcon" class="w-4 h-4"></i>
+                <span id="copyBtnText">Copiar Link</span>
+              </button>
+            </div>
+            <!-- Feedback visual de cópia -->
+            <p id="copyFeedback" class="text-xs font-semibold text-emerald-600 mt-2 hidden flex items-center gap-1.5">
+              <i data-lucide="check-circle" class="w-4 h-4"></i>
+              Link copiado para a área de transferência!
+            </p>
+          </div>
+        </div>
+
+        <!-- Lado Direito: QR Code Gerado Dinamicamente -->
+        <div class="md:col-span-5 flex flex-col items-center justify-center">
+          <div class="bg-slate-50 p-5 rounded-3xl border-2 border-dashed border-teal-300 flex flex-col items-center shadow-inner">
+            <div id="qrcode" class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-center min-w-[180px] min-h-[180px]"></div>
+            <span class="mt-3 text-xs font-bold text-navy-900 flex items-center gap-1.5">
+              <i data-lucide="smartphone" class="w-4 h-4 text-teal-600"></i>
+              Escaneie com a câmera
+            </span>
+            <span class="text-[11px] text-slate-500 mt-0.5 text-center">QR Code gerado automaticamente</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- RODAPÉ -->
+  <footer class="bg-navy-900 text-slate-400 py-10 px-4 text-xs sm:text-sm border-t border-navy-800">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5 text-white font-bold">
+        <i data-lucide="activity" class="w-5 h-5 text-teal-400"></i>
+        <span>CardioNeuroSim — Projeto Educativo</span>
+      </div>
+      <p class="text-center md:text-right max-w-xl text-slate-400">
+        Aviso Legal: Todos os dados exibidos no painel são simulações fictícias criadas para educação em saúde. Em qualquer suspeita de Infarto ou AVC, ligue imediatamente para o <strong>SAMU 192</strong> ou procure o pronto-socorro mais próximo.
+      </p>
+    </div>
+  </footer>
+
+  <!-- MODAL DE EMERGÊNCIA SAMU 192 (Substitui alert()) -->
+  <div id="samuModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200 animate-fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center">
+            <i data-lucide="siren" class="w-7 h-7"></i>
+          </div>
+          <div>
+            <h3 class="text-xl font-extrabold text-navy-900">Emergência Médica</h3>
+            <p class="text-xs font-semibold text-red-600 uppercase tracking-wider">Atendimento Móvel de Urgência</p>
+          </div>
+        </div>
+        <button onclick="closeSamuModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <p class="text-sm text-slate-600 leading-relaxed mb-4">
+        Se você ou alguém próximo está apresentando sintomas reais de <strong>Infarto</strong> (dor/aperto no peito, suor frio, falta de ar) ou <strong>AVC</strong> (boca torta, fraqueza em um braço, fala enrolada):
+      </p>
+
+      <div class="bg-red-50 border border-red-200 rounded-2xl p-4 mb-5 text-center">
+        <div class="text-xs font-bold text-red-700 uppercase">Ligue Gratuitamente de Qualquer Telefone</div>
+        <a href="tel:192" class="inline-flex items-center justify-center gap-2 text-3xl font-extrabold text-red-600 mt-1 hover:underline">
+          <i data-lucide="phone" class="w-7 h-7"></i>
+          192 (SAMU)
+        </a>
+        <div class="text-xs text-red-800 mt-1">Ou <strong>193</strong> (Corpo de Bombeiros)</div>
+      </div>
+
+      <button onclick="closeSamuModal()" class="w-full py-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-bold text-sm transition">
+        Entendi, voltar ao simulador
+      </button>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT COMPLETO -->
+  <script>
+    // Inicializar ícones Lucide
+    lucide.createIcons();
+
+    // Estado atual dos sinais vitais simulados
+    const state = {
+      bpm: 74,
+      sys: 120,
+      dia: 80,
+      spo2: 98,
+      resp: 16,
+      scenario: 'normal',
+      autoSim: false,
+      soundEnabled: false,
+      isCritical: false
+    };
+
+    let autoSimInterval = null;
+    let audioCtx = null;
+    let lastBeepTime = 0;
+
+    // 1. GERAR URL DINÂMICA + QR CODE AO CARREGAR
+    function initShareAndQRCode() {
+      const urlInput = document.getElementById('pageUrlInput');
+      const qrContainer = document.getElementById('qrcode');
+
+      // Captura dinamicamente a URL atual (com fallback amigável caso aberto via srcdoc/about:blank)
+      let currentUrl = window.location.href;
+      if (!currentUrl || currentUrl.startsWith('about:') || currentUrl.startsWith('blob:')) {
+        currentUrl = 'https://cardioneuro-sim.saude.edu.br';
+      }
+
+      urlInput.value = currentUrl;
+      qrContainer.innerHTML = '';
+
+      try {
+        new QRCode(qrContainer, {
+          text: currentUrl,
+          width: 170,
+          height: 170,
+          colorDark: '#0B192C',
+          colorLight: '#FFFFFF',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } catch (e) {
+        // Fallback SVG simples caso a CDN falhe offline
+        qrContainer.innerHTML = `
+          <div class="text-center p-4 text-xs text-slate-500">
+            <p class="font-bold text-navy-900 mb-1">QR Code Indisponível Offline</p>
+            <p>Use o botão "Copiar Link" ao lado.</p>
+          </div>
+        `;
+      }
+    }
+
+    // Copiar link usando document.execCommand('copy') conforme compatibilidade com iframes
+    function copyPageLink() {
+      const urlInput = document.getElementById('pageUrlInput');
+      const feedback = document.getElementById('copyFeedback');
+      const btnText = document.getElementById('copyBtnText');
+
+      urlInput.select();
+      urlInput.setSelectionRange(0, 99999);
+
+      try {
+        document.execCommand('copy');
+        feedback.classList.remove('hidden');
+        btnText.textContent = 'Copiado!';
+        setTimeout(() => {
+          feedback.classList.add('hidden');
+          btnText.textContent = 'Copiar Link';
+        }, 3000);
+      } catch (err) {
+        console.error('Erro ao copiar link:', err);
+      }
+    }
+
+    // 2. CONTROLE DE ÁUDIO (Web Audio API sem URLs externas)
+    function playAlertBeep(isEmergency) {
+      if (!state.soundEnabled) return;
+      const now = Date.now();
+      if (now - lastBeepTime < 1400) return;
+      lastBeepTime = now;
+
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = isEmergency ? 'sawtooth' : 'sine';
+        osc.frequency.setValueAtTime(isEmergency ? 880 : 620, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.25);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.25);
+      } catch (e) {
+        // Ignora restrições de autoplay se houver
+      }
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const icon = document.getElementById('iconSound');
+      const text = document.getElementById('textSound');
+
+      if (state.soundEnabled) {
+        icon.setAttribute('data-lucide', 'volume-2');
+        icon.className = 'w-4 h-4 text-teal-600';
+        text.textContent = 'Som de Alerta: Ativo';
+        playAlertBeep(state.isCritical);
+      } else {
+        icon.setAttribute('data-lucide', 'volume-x');
+        icon.className = 'w-4 h-4 text-slate-500';
+        text.textContent = 'Som de Alerta: Mudo';
+      }
+      lucide.createIcons();
+    }
+
+    // 3. CENÁRIOS PRÉ-DEFINIDOS E ATUALIZAÇÃO DO PAINEL
+    function applyPreset(type) {
+      state.scenario = type;
+
+      // Atualiza estilo dos botões de cenário
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.classList.remove('border-emerald-500', 'bg-emerald-50/70', 'border-red-500', 'bg-red-50/70', 'border-amber-500', 'bg-amber-50/70');
+        btn.classList.add('border-slate-200', 'bg-white');
+      });
+
+      const activeBtn = document.getElementById(`preset-${type}`);
+      if (type === 'normal') {
+        state.bpm = 74; state.sys = 120; state.dia = 80; state.spo2 = 98; state.resp = 16;
+        activeBtn.classList.replace('border-slate-200', 'border-emerald-500');
+        activeBtn.classList.replace('bg-white', 'bg-emerald-50/70');
+      } else if (type === 'infarto') {
+        state.bpm = 136; state.sys = 158; state.dia = 98; state.spo2 = 90; state.resp = 26;
+        activeBtn.classList.replace('border-slate-200', 'border-red-500');
+        activeBtn.classList.replace('bg-white', 'bg-red-50/70');
+      } else if (type === 'avc') {
+        state.bpm = 96; state.sys = 198; state.dia = 118; state.spo2 = 94; state.resp = 22;
+        activeBtn.classList.replace('border-slate-200', 'border-amber-500');
+        activeBtn.classList.replace('bg-white', 'bg-amber-50/70');
+      }
+
+      syncSliders();
+      evaluateVitals();
+    }
+
+    function syncSliders() {
+      document.getElementById('sliderBpm').value = state.bpm;
+      document.getElementById('sliderSys').value = state.sys;
+      document.getElementById('sliderDia').value = state.dia;
+      document.getElementById('sliderSpo2').value = state.spo2;
+      document.getElementById('sliderResp').value = state.resp;
+    }
+
+    function manualUpdate() {
+      state.scenario = 'custom';
+      state.bpm = parseInt(document.getElementById('sliderBpm').value, 10);
+      state.sys = parseInt(document.getElementById('sliderSys').value, 10);
+      state.dia = parseInt(document.getElementById('sliderDia').value, 10);
+      state.spo2 = parseInt(document.getElementById('sliderSpo2').value, 10);
+      state.resp = parseInt(document.getElementById('sliderResp').value, 10);
+      evaluateVitals();
+    }
+
+    function toggleAutoSimulation() {
+      state.autoSim = !state.autoSim;
+      const icon = document.getElementById('iconAutoSim');
+      const text = document.getElementById('textAutoSim');
+
+      if (state.autoSim) {
+        icon.setAttribute('data-lucide', 'pause');
+        text.textContent = 'Oscilação ao Vivo: ON';
+        autoSimInterval = setInterval(() => {
+          const jitter = (range) => Math.floor(Math.random() * (range * 2 + 1)) - range;
+          state.bpm = Math.min(180, Math.max(40, state.bpm + jitter(2)));
+          state.sys = Math.min(220, Math.max(80, state.sys + jitter(2)));
+          state.dia = Math.min(130, Math.max(50, state.dia + jitter(1)));
+          state.spo2 = Math.min(100, Math.max(80, state.spo2 + (Math.random() > 0.7 ? jitter(1) : 0)));
+          state.resp = Math.min(36, Math.max(8, state.resp + (Math.random() > 0.7 ? jitter(1) : 0)));
+          syncSliders();
+          evaluateVitals();
+        }, 1200);
+      } else {
+        icon.setAttribute('data-lucide', 'play');
+        text.textContent = 'Oscilação ao Vivo: OFF';
+        clearInterval(autoSimInterval);
+      }
+      lucide.createIcons();
+    }
+
+    // 4. ALGORITMO EDUCATIVO DE AVALIAÇÃO DE RISCO TEÓRICO
+    function evaluateVitals() {
+      // Atualiza números na tela
+      document.getElementById('valBpm').textContent = state.bpm;
+      document.getElementById('valSys').textContent = state.sys;
+      document.getElementById('valDia').textContent = state.dia;
+      document.getElementById('valSpo2').textContent = state.spo2;
+      document.getElementById('valResp').textContent = state.resp;
+
+      // Ajusta velocidade da animação do coração
+      const beatDuration = Math.max(0.3, 60 / state.bpm).toFixed(2) + 's';
+      document.getElementById('heartIcon').style.setProperty('--beat-duration', beatDuration);
+
+      // Status individuais
+      const statusBpm = document.getElementById('statusBpm');
+      if (state.bpm > 110) {
+        statusBpm.textContent = 'Taquicardia Elevada (>110 bpm)';
+        statusBpm.className = 'text-xs font-medium text-red-400 mt-1';
+      } else if (state.bpm < 55) {
+        statusBpm.textContent = 'Bradicardia (<55 bpm)';
+        statusBpm.className = 'text-xs font-medium text-amber-400 mt-1';
+      } else {
+        statusBpm.textContent = 'Normal (60–100 bpm)';
+        statusBpm.className = 'text-xs font-medium text-emerald-400 mt-1';
+      }
+
+      const statusBp = document.getElementById('statusBp');
+      if (state.sys >= 180 || state.dia >= 115) {
+        statusBp.textContent = 'Crise Hipertensiva Severa!';
+        statusBp.className = 'text-xs font-medium text-red-400 mt-1';
+      } else if (state.sys >= 140 || state.dia >= 90) {
+        statusBp.textContent = 'Pressão Elevada (Hipertensão)';
+        statusBp.className = 'text-xs font-medium text-amber-400 mt-1';
+      } else if (state.sys < 95) {
+        statusBp.textContent = 'Hipotensão Arterial';
+        statusBp.className = 'text-xs font-medium text-amber-400 mt-1';
+      } else {
+        statusBp.textContent = 'Normal (~120/80 mmHg)';
+        statusBp.className = 'text-xs font-medium text-emerald-400 mt-1';
+      }
+
+      const statusSpo2 = document.getElementById('statusSpo2');
+      if (state.spo2 <= 91) {
+        statusSpo2.textContent = 'Hipóxia Crítica (≤91%)';
+        statusSpo2.className = 'text-xs font-medium text-red-400 mt-1';
+      } else if (state.spo2 <= 94) {
+        statusSpo2.textContent = 'Atenção: Queda Leve (92–94%)';
+        statusSpo2.className = 'text-xs font-medium text-amber-400 mt-1';
+      } else {
+        statusSpo2.textContent = 'Normal (95%–100%)';
+        statusSpo2.className = 'text-xs font-medium text-emerald-400 mt-1';
+      }
+
+      const statusResp = document.getElementById('statusResp');
+      if (state.resp >= 24) {
+        statusResp.textContent = 'Taquipneia / Dispneia (≥24 irpm)';
+        statusResp.className = 'text-xs font-medium text-red-400 mt-1';
+      } else if (state.resp < 12) {
+        statusResp.textContent = 'Bradipneia (<12 irpm)';
+        statusResp.className = 'text-xs font-medium text-amber-400 mt-1';
+      } else {
+        statusResp.textContent = 'Eupneico (12–20 irpm)';
+        statusResp.className = 'text-xs font-medium text-emerald-400 mt-1';
+      }
+
+      // Cálculo de Risco Teórico Combinado
+      const monitor = document.getElementById('monitorContainer');
+      const banner = document.getElementById('riskBanner');
+      const badge = document.getElementById('riskBadge');
+      const title = document.getElementById('riskTitle');
+      const desc = document.getElementById('riskDescription');
+      const scoreText = document.getElementById('riskScoreText');
+      const emergencyBtn = document.getElementById('monitorEmergencyBtn');
+      const ecgStatus = document.getElementById('ecgStatusLabel');
+      const ecgDot = document.getElementById('ecgDot');
+
+      const isStrokePattern = (state.sys >= 180 || state.dia >= 115);
+      const isHeartAttackPattern = (state.bpm >= 125 && state.spo2 <= 92) || (state.bpm >= 135 && state.resp >= 24);
+      const isModerateAlert = (state.bpm > 105 || state.sys >= 145 || state.spo2 <= 94 || state.resp >= 22);
+
+      if (isStrokePattern) {
+        state.isCritical = true;
+        monitor.className = 'bg-navy-900 text-white rounded-3xl p-5 sm:p-8 shadow-2xl border-2 border-red-500 alert-pulse transition-all duration-300';
+        banner.className = 'rounded-2xl p-4 sm:p-5 mb-6 bg-red-600/25 border border-red-500 flex flex-col lg:flex-row lg:items-center justify-between gap-4';
+        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-red-600 text-white';
+        badge.textContent = 'ALERTA CRÍTICO: RISCO NEUROLÓGICO / AVC';
+        title.textContent = 'Crise Hipertensiva Severa Detectada na Simulação';
+        desc.textContent = 'Pressão arterial extremamente elevada aumenta drasticamente o risco teórico de AVC. Verifique o método SAMU (Sorriso, Abraço, Música).';
+        scoreText.textContent = '94%';
+        scoreText.className = 'text-2xl font-mono font-bold text-red-400';
+        emergencyBtn.classList.remove('hidden');
+        emergencyBtn.classList.add('inline-flex');
+        ecgStatus.textContent = 'SOBRECARGA PRESSÓRICA DETECTADA';
+        ecgStatus.className = 'text-red-400 font-bold';
+        ecgDot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 animate-ping';
+        playAlertBeep(true);
+
+      } else if (isHeartAttackPattern) {
+        state.isCritical = true;
+        monitor.className = 'bg-navy-900 text-white rounded-3xl p-5 sm:p-8 shadow-2xl border-2 border-red-500 alert-pulse transition-all duration-300';
+        banner.className = 'rounded-2xl p-4 sm:p-5 mb-6 bg-red-600/25 border border-red-500 flex flex-col lg:flex-row lg:items-center justify-between gap-4';
+        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-red-600 text-white';
+        badge.textContent = 'ALERTA CRÍTICO: RISCO CARDÍACO / INFARTO';
+        title.textContent = 'Padrão Simulado Compatível com Sofrimento Miocárdico';
+        desc.textContent = 'Combinação de taquicardia acentuada, queda na oxigenação (SpO₂) e taquipneia. Em situação real, acione o SAMU 192 imediatamente.';
+        scoreText.textContent = '91%';
+        scoreText.className = 'text-2xl font-mono font-bold text-red-400';
+        emergencyBtn.classList.remove('hidden');
+        emergencyBtn.classList.add('inline-flex');
+        ecgStatus.textContent = 'TAQUICARDIA / ALTERAÇÃO DE REPOLARIZAÇÃO';
+        ecgStatus.className = 'text-red-400 font-bold';
+        ecgDot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 animate-ping';
+        playAlertBeep(true);
+
+      } else if (isModerateAlert) {
+        state.isCritical = false;
+        monitor.className = 'bg-navy-900 text-white rounded-3xl p-5 sm:p-8 shadow-2xl border-2 border-amber-500/70 transition-all duration-300';
+        banner.className = 'rounded-2xl p-4 sm:p-5 mb-6 bg-amber-500/20 border border-amber-500/50 flex flex-col lg:flex-row lg:items-center justify-between gap-4';
+        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-400 text-navy-900';
+        badge.textContent = 'ATENÇÃO: ALTERAÇÃO MODERADA';
+        title.textContent = 'Parâmetros Fora da Faixa Ideal de Repouso';
+        desc.textContent = 'Um ou mais sinais vitais apresentam elevação ou queda moderada. Recomenda-se observação e repouso.';
+        scoreText.textContent = '54%';
+        scoreText.className = 'text-2xl font-mono font-bold text-amber-400';
+        emergencyBtn.classList.add('hidden');
+        emergencyBtn.classList.remove('inline-flex');
+        ecgStatus.textContent = 'RITMO ACELERADO / OBSERVAÇÃO';
+        ecgStatus.className = 'text-amber-400';
+        ecgDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        playAlertBeep(false);
+
+      } else {
+        state.isCritical = false;
+        monitor.className = 'bg-navy-900 text-white rounded-3xl p-5 sm:p-8 shadow-2xl border-2 border-slate-800 transition-all duration-300';
+        banner.className = 'rounded-2xl p-4 sm:p-5 mb-6 bg-emerald-500/15 border border-emerald-500/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4';
+        badge.className = 'text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500 text-navy-900';
+        badge.textContent = 'RISCO BAIXO';
+        title.textContent = 'Sinais Vitais Dentro da Faixa Esperada';
+        desc.textContent = 'Nenhum padrão agudo de isquemia miocárdica ou crise hipertensiva detectado na simulação.';
+        scoreText.textContent = '12%';
+        scoreText.className = 'text-2xl font-mono font-bold text-emerald-400';
+        emergencyBtn.classList.add('hidden');
+        emergencyBtn.classList.remove('inline-flex');
+        ecgStatus.textContent = 'RITMO SINUSAL REGULAR';
+        ecgStatus.className = 'text-emerald-400';
+        ecgDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+      }
+    }
+
+    // 5. ANIMAÇÃO DE ONDA ECG EM TEMPO REAL NO CANVAS
+    function initEcgCanvas() {
+      const canvas = document.getElementById('ecgCanvas');
+      const ctx = canvas.getContext('2d');
+      let x = 0;
+
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+      }
+
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      function getEcgY(phase, height) {
+        const mid = height * 0.55;
+        const amp = height * 0.38;
+        // Onda P
+        if (phase > 0.1 && phase < 0.2) {
+          return mid - Math.sin(((phase - 0.1) / 0.1) * Math.PI) * (amp * 0.18);
+        }
+        // Complexo QRS
+        if (phase >= 0.28 && phase < 0.31) {
+          return mid + ((phase - 0.28) / 0.03) * (amp * 0.2);
+        }
+        if (phase >= 0.31 && phase < 0.35) {
+          return mid - Math.sin(((phase - 0.31) / 0.04) * Math.PI) * amp;
+        }
+        if (phase >= 0.35 && phase < 0.38) {
+          return mid + Math.sin(((phase - 0.35) / 0.03) * Math.PI) * (amp * 0.32);
+        }
+        // Onda T (elevada se houver alerta cardíaco)
+        if (phase > 0.52 && phase < 0.68) {
+          const tMult = state.isCritical ? 0.55 : 0.28;
+          return mid - Math.sin(((phase - 0.52) / 0.16) * Math.PI) * (amp * tMult);
+        }
+        return mid;
+      }
+
+      let phase = 0;
+      let prevX = 0;
+      let prevY = canvas.height * 0.55;
+
+      function draw() {
+        const w = canvas.width;
+        const h = canvas.height;
+
+        // Limpa uma faixa à frente do cursor (efeito monitor hospitalar)
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.96)';
+        ctx.fillRect(x, 0, 18, h);
+
+        const speed = 2.2;
+        const freq = state.bpm / 60;
+        phase = (phase + (freq * 0.016)) % 1;
+
+        const nextX = x + speed;
+        const nextY = getEcgY(phase, h);
+
+        ctx.beginPath();
+        ctx.strokeStyle = state.isCritical ? '#F87171' : '#34D399';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+
+        if (nextX >= w) {
+          x = 0;
+          prevX = 0;
+          prevY = nextY;
+        } else {
+          ctx.moveTo(prevX, prevY);
+          ctx.lineTo(nextX, nextY);
+          ctx.stroke();
+          prevX = nextX;
+          prevY = nextY;
+          x = nextX;
+        }
+
+        requestAnimationFrame(draw);
+      }
+
+      draw();
+    }
+
+    // 6. CONTROLE DO MODAL SAMU 192
+    function openSamuModal() {
+      const modal = document.getElementById('samuModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSamuModal() {
+      const modal = document.getElementById('samuModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // Inicialização ao carregar a janela
+    window.addEventListener('load', () => {
+      initShareAndQRCode();
+      evaluateVitals();
+      initEcgCanvas();
+    });
+  </script>
+</body>
+</html>
